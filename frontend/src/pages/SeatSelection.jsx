@@ -1,26 +1,34 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../api/axios";
+import { createSocket } from "../api/socket";
+import { useAuth } from "../context/AuthContext";
 
 const ROWS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 const COLS = Array.from({ length: 12 }, (_, i) => i + 1);
 const MAX_SEATS = 6;
 
+const formatTime = (ms) => {
+  const total = Math.max(0, Math.ceil(ms / 1000));
+  const m = String(Math.floor(total / 60)).padStart(2, "0");
+  const s = String(total % 60).padStart(2, "0");
+  return `${m}:${s}`;
+};
+
 export default function SeatSelection() {
   const { id } = useParams();
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const socketRef = useRef(null);
+
   const [event, setEvent] = useState(null);
   const [booked, setBooked] = useState([]);
-  const [selected, setSelected] = useState([]);
+  const [locks, setLocks] = useState([]);
+  const [socketId, setSocketId] = useState(null);
+  const [now, setNow] = useState(Date.now());
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-
-  const loadBookedSeats = useCallback(async () => {
-    const { data } = await api.get(`/bookings/event/${id}/seats`);
-    setBooked(data.bookedSeats);
-    return data.bookedSeats;
-  }, [id]);
 
   useEffect(() => {
     let ignore = false;
@@ -41,15 +49,60 @@ export default function SeatSelection() {
     };
   }, [id]);
 
+  useEffect(() => {
+    const socket = createSocket(user.token);
+    socketRef.current = socket;
+
+    socket.on("connect", () => {
+      setSocketId(socket.id);
+      socket.emit("join_event", id);
+    });
+    socket.on("locks_update", setLocks);
+    socket.on("seats_booked", (seats) =>
+      setBooked((prev) => [...new Set([...prev, ...seats])])
+    );
+    socket.on("connect_error", () =>
+      setError("Live seat updates are unavailable. Please refresh the page.")
+    );
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [id, user.token]);
+
+  const myLocks = locks.filter((l) => l.by === socketId);
+  const selected = myLocks.map((l) => l.seat);
+  const lockedByOthers = locks.filter((l) => l.by !== socketId).map((l) => l.seat);
+  const earliestExpiry = myLocks.length ? Math.min(...myLocks.map((l) => l.expiresAt)) : null;
+
+  useEffect(() => {
+    if (!myLocks.length) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [myLocks.length]);
+
+  useEffect(() => {
+    if (earliestExpiry && now >= earliestExpiry) {
+      setError("Your seat hold expired. Please choose your seats again.");
+    }
+  }, [now, earliestExpiry]);
+
   const toggleSeat = (seat) => {
     setError("");
+    const socket = socketRef.current;
+    if (!socket) return;
+
     if (selected.includes(seat)) {
-      setSelected(selected.filter((s) => s !== seat));
-    } else if (selected.length >= MAX_SEATS) {
-      setError(`You can select at most ${MAX_SEATS} seats.`);
-    } else {
-      setSelected([...selected, seat]);
+      socket.emit("unlock_seat", { eventId: id, seat });
+      return;
     }
+    if (selected.length >= MAX_SEATS) {
+      setError(`You can select at most ${MAX_SEATS} seats.`);
+      return;
+    }
+    socket.emit("lock_seat", { eventId: id, seat }, (res) => {
+      if (!res?.ok) setError(res?.message || "Could not hold this seat");
+    });
   };
 
   const handleConfirm = async () => {
@@ -60,8 +113,11 @@ export default function SeatSelection() {
       navigate("/bookings");
     } catch (err) {
       if (err.response?.status === 409) {
-        const nowBooked = await loadBookedSeats();
-        setSelected(selected.filter((s) => !nowBooked.includes(s)));
+        const { data } = await api.get(`/bookings/event/${id}/seats`);
+        setBooked(data.bookedSeats);
+        selected
+          .filter((s) => data.bookedSeats.includes(s))
+          .forEach((s) => socketRef.current?.emit("unlock_seat", { eventId: id, seat: s }));
         setError("Some seats were just booked by someone else. Please choose again.");
       } else {
         setError(err.response?.data?.message || "Booking failed. Please try again.");
@@ -88,16 +144,18 @@ export default function SeatSelection() {
 
   const total = event.price * selected.length;
 
-  const seatClass = (seat) => {
-    if (booked.includes(seat)) return "cursor-not-allowed bg-slate-600 text-slate-400";
-    if (selected.includes(seat)) return "bg-primary text-white";
-    return "border border-slate-500 bg-surface hover:border-primary";
-  };
-
   const seatStatus = (seat) => {
     if (booked.includes(seat)) return "booked";
     if (selected.includes(seat)) return "selected";
+    if (lockedByOthers.includes(seat)) return "held";
     return "available";
+  };
+
+  const seatClass = {
+    booked: "cursor-not-allowed bg-slate-600 text-slate-400",
+    selected: "bg-primary text-white",
+    held: "cursor-not-allowed border border-accent/50 bg-accent/20 text-accent",
+    available: "border border-slate-500 bg-surface hover:border-primary",
   };
 
   return (
@@ -106,7 +164,7 @@ export default function SeatSelection() {
         &larr; Back to event
       </Link>
       <h1 className="mt-4 font-heading text-3xl font-bold">{event.title}</h1>
-      <p className="mt-1 text-muted">Choose your seats (up to {MAX_SEATS})</p>
+      <p className="mt-1 text-muted">Choose your seats (up to {MAX_SEATS}). Seats are held for 5 minutes.</p>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
         <div className="rounded-2xl bg-surface p-6">
@@ -120,15 +178,16 @@ export default function SeatSelection() {
                   <span className="w-5 text-sm text-muted">{row}</span>
                   {COLS.map((col) => {
                     const seat = `${row}${col}`;
+                    const status = seatStatus(seat);
                     return (
                       <button
                         key={seat}
                         type="button"
-                        disabled={booked.includes(seat)}
+                        disabled={status === "booked" || status === "held"}
                         onClick={() => toggleSeat(seat)}
-                        aria-label={`Seat ${seat}, ${seatStatus(seat)}`}
-                        aria-pressed={selected.includes(seat)}
-                        className={`h-10 w-10 shrink-0 rounded-lg text-xs transition ${seatClass(seat)} ${
+                        aria-label={`Seat ${seat}, ${status}`}
+                        aria-pressed={status === "selected"}
+                        className={`h-10 w-10 shrink-0 rounded-lg text-xs transition ${seatClass[status]} ${
                           col === 6 ? "mr-6" : ""
                         }`}
                       >
@@ -149,6 +208,9 @@ export default function SeatSelection() {
               <span className="h-4 w-4 rounded bg-primary" /> Selected
             </span>
             <span className="flex items-center gap-2">
+              <span className="h-4 w-4 rounded border border-accent/50 bg-accent/20" /> Held by others
+            </span>
+            <span className="flex items-center gap-2">
               <span className="h-4 w-4 rounded bg-slate-600" /> Booked
             </span>
           </div>
@@ -160,12 +222,20 @@ export default function SeatSelection() {
           <div className="mt-5 flex flex-col gap-3">
             <div className="flex justify-between gap-4">
               <span className="text-muted">Seats</span>
-              <span className="text-right">{selected.length ? [...selected].sort().join(", ") : "None selected"}</span>
+              <span className="text-right">
+                {selected.length ? [...selected].sort().join(", ") : "None selected"}
+              </span>
             </div>
             <div className="flex justify-between">
               <span className="text-muted">Price per seat</span>
               <span>₹{event.price}</span>
             </div>
+            {earliestExpiry && (
+              <div className="flex justify-between">
+                <span className="text-muted">Seat hold ends in</span>
+                <span className="font-medium text-accent">{formatTime(earliestExpiry - now)}</span>
+              </div>
+            )}
             <div className="flex justify-between border-t border-slate-600 pt-3 text-xl font-medium">
               <span>Total</span>
               <span>₹{total}</span>

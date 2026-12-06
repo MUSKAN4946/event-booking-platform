@@ -1,5 +1,6 @@
 import Booking from "../models/Booking.js";
 import Event from "../models/Event.js";
+import { onSeatsBooked } from "../sockets/seatLocks.js";
 
 const SEAT_PATTERN = /^[A-H]([1-9]|1[0-2])$/;
 
@@ -23,12 +24,15 @@ export const createBooking = async (req, res) => {
       return res.status(404).json({ message: "Event not found" });
     }
 
-    const booking = await Booking.create({
+      const booking = await Booking.create({
       user: req.user._id,
       event: event._id,
       seats: uniqueSeats,
       totalPrice: event.price * uniqueSeats.length,
     });
+
+    const io = req.app.get("io");
+    if (io) onSeatsBooked(io, String(event._id), uniqueSeats);
 
     res.status(201).json(booking);
   } catch (error) {
