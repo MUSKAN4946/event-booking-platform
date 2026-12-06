@@ -19,7 +19,10 @@ export default function Navbar() {
 
         {user ? (
           <div className="flex items-center gap-4">
-            <span className="hidden text-muted sm:inline">Hi, {user.name}</span>
+            <Link to="/bookings" className="px-2 text-muted hover:text-white">
+  My bookings
+</Link>
+<span className="hidden text-muted md:inline">Hi, {user.name}</span>
             <button
               onClick={handleLogout}
               className="min-h-11 rounded-lg border border-slate-600 px-4 hover:bg-bg"

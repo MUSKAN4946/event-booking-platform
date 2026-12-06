@@ -1,10 +1,13 @@
 import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import EventDetails from "./pages/EventDetails";
+import SeatSelection from "./pages/SeatSelection";
+import MyBookings from "./pages/MyBookings";
 
 export default function App() {
   return (
@@ -18,7 +21,19 @@ export default function App() {
           <Route path="/events/:id" element={<EventDetails />} />
           <Route
             path="/events/:id/seats"
-            element={<div className="px-4 py-16 text-center">Seat selection coming next</div>}
+            element={
+              <ProtectedRoute>
+                <SeatSelection />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/bookings"
+            element={
+              <ProtectedRoute>
+                <MyBookings />
+              </ProtectedRoute>
+            }
           />
         </Routes>
       </main>
