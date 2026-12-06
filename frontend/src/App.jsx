@@ -9,6 +9,10 @@ import EventDetails from "./pages/EventDetails";
 import SeatSelection from "./pages/SeatSelection";
 import MyBookings from "./pages/MyBookings";
 import Ticket from "./pages/Ticket";
+import AdminRoute from "./components/AdminRoute";
+import AdminDashboard from "./pages/admin/AdminDashboard";
+import AdminEvents from "./pages/admin/AdminEvents";
+import EventForm from "./pages/admin/EventForm";
 
 export default function App() {
   return (
@@ -45,6 +49,13 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
+
+
+          <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
+          <Route path="/admin/events" element={<AdminRoute><AdminEvents /></AdminRoute>} />
+          <Route path="/admin/events/new" element={<AdminRoute><EventForm /></AdminRoute>} />
+          <Route path="/admin/events/:id/edit" element={<AdminRoute><EventForm /></AdminRoute>} />
 
 
         </Routes>
