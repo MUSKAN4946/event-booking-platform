@@ -1,0 +1,67 @@
+import Booking from "../models/Booking.js";
+import Event from "../models/Event.js";
+
+const SEAT_PATTERN = /^[A-H]([1-9]|1[0-2])$/;
+
+export const createBooking = async (req, res) => {
+  try {
+    const { eventId, seats } = req.body;
+
+    if (!eventId || !Array.isArray(seats) || seats.length === 0) {
+      return res.status(400).json({ message: "eventId and seats are required" });
+    }
+    if (seats.length > 6) {
+      return res.status(400).json({ message: "You can book at most 6 seats" });
+    }
+    const uniqueSeats = [...new Set(seats)];
+    if (uniqueSeats.length !== seats.length || !uniqueSeats.every((s) => SEAT_PATTERN.test(s))) {
+      return res.status(400).json({ message: "Invalid seats" });
+    }
+
+    const event = await Event.findById(eventId);
+    if (!event) {
+      return res.status(404).json({ message: "Event not found" });
+    }
+
+    const booking = await Booking.create({
+      user: req.user._id,
+      event: event._id,
+      seats: uniqueSeats,
+      totalPrice: event.price * uniqueSeats.length,
+    });
+
+    res.status(201).json(booking);
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({ message: "One or more seats are already booked" });
+    }
+    if (error.name === "CastError") {
+      return res.status(404).json({ message: "Event not found" });
+    }
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const getMyBookings = async (req, res) => {
+  try {
+    const bookings = await Booking.find({ user: req.user._id })
+      .populate("event", "title date venue city")
+      .sort({ createdAt: -1 });
+    res.json(bookings);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const getBookedSeats = async (req, res) => {
+  try {
+    const bookings = await Booking.find({ event: req.params.eventId, status: { $ne: "cancelled" } });
+    const bookedSeats = bookings.flatMap((b) => b.seats);
+    res.json({ bookedSeats });
+  } catch (error) {
+    if (error.name === "CastError") {
+      return res.status(404).json({ message: "Event not found" });
+    }
+    res.status(500).json({ message: error.message });
+  }
+};

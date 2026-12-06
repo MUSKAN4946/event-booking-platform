@@ -2,8 +2,25 @@ import Event from "../models/Event.js";
 
 export const getEvents = async (req, res) => {
   try {
-    const events = await Event.find().sort({ date: 1 });
-    res.json(events);
+    const { search, category, city } = req.query;
+    const page = Math.max(parseInt(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 9, 1), 50);
+
+    const filter = {};
+    if (search) {
+      const safe = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      filter.title = { $regex: safe, $options: "i" };
+    }
+    if (category) filter.category = category;
+    if (city) filter.city = { $regex: `^${city.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" };
+
+    const total = await Event.countDocuments(filter);
+    const events = await Event.find(filter)
+      .sort({ date: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit);
+
+    res.json({ events, page, pages: Math.ceil(total / limit), total });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
