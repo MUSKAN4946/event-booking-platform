@@ -7,7 +7,8 @@ import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
 import eventRoutes from "./routes/eventRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
-import { initSockets } from "./sockets/seatLocks.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
+import { initSockets, startPendingCleanup } from "./sockets/seatLocks.js";
 
 dotenv.config();
 connectDB();
@@ -23,6 +24,7 @@ app.get("/", (req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/events", eventRoutes);
 app.use("/api/bookings", bookingRoutes);
+app.use("/api/payments", paymentRoutes);
 
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -30,6 +32,7 @@ const io = new Server(server, {
 });
 app.set("io", io);
 initSockets(io);
+startPendingCleanup(io);
 
 const PORT = process.env.PORT || 5000;
 server.listen(PORT, () => console.log(`Server running on port ${PORT}`));

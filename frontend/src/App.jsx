@@ -8,6 +8,7 @@ import Signup from "./pages/Signup";
 import EventDetails from "./pages/EventDetails";
 import SeatSelection from "./pages/SeatSelection";
 import MyBookings from "./pages/MyBookings";
+import Ticket from "./pages/Ticket";
 
 export default function App() {
   return (
@@ -35,6 +36,17 @@ export default function App() {
               </ProtectedRoute>
             }
           />
+
+                    <Route
+            path="/bookings/:id/ticket"
+            element={
+              <ProtectedRoute>
+                <Ticket />
+              </ProtectedRoute>
+            }
+          />
+
+
         </Routes>
       </main>
       <Footer />

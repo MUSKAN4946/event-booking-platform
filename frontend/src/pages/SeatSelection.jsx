@@ -29,6 +29,7 @@ export default function SeatSelection() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [demo, setDemo] = useState(null);
 
   useEffect(() => {
     let ignore = false;
@@ -63,6 +64,9 @@ export default function SeatSelection() {
     );
     socket.on("connect_error", () =>
       setError("Live seat updates are unavailable. Please refresh the page.")
+    );
+        socket.on("seats_released", (seats) =>
+      setBooked((prev) => prev.filter((s) => !seats.includes(s)))
     );
 
     return () => {
@@ -105,13 +109,55 @@ export default function SeatSelection() {
     });
   };
 
-  const handleConfirm = async () => {
+    const handleConfirm = async () => {
     setSubmitting(true);
     setError("");
+    let bookingId = null;
     try {
-      await api.post("/bookings", { eventId: id, seats: selected });
-      navigate("/bookings");
+      const { data: booking } = await api.post("/bookings", { eventId: id, seats: selected });
+      bookingId = booking._id;
+      const { data: order } = await api.post("/payments/order", { bookingId });
+
+      
+      if (order.demo) {
+        setDemo({ bookingId, amount: order.amount / 100 });
+        return;
+      }
+
+      if (!window.Razorpay) throw new Error("Payment window could not load. Please refresh.");
+
+      let paid = false;
+      const rzp = new window.Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        order_id: order.orderId,
+        name: "EventHub",
+        description: event.title,
+        prefill: { name: user.name, email: user.email },
+        theme: { color: "#7C3AED" },
+        handler: async (response) => {
+          paid = true;
+          try {
+            await api.post("/payments/verify", { bookingId, ...response });
+            navigate(`/bookings/${bookingId}/ticket`);
+          } catch {
+            setError("Payment could not be verified. Please check My bookings.");
+            setSubmitting(false);
+          }
+        },
+        modal: {
+          ondismiss: async () => {
+            if (!paid) {
+              await api.delete(`/bookings/${bookingId}`).catch(() => {});
+              setSubmitting(false);
+            }
+          },
+        },
+      });
+      rzp.open();
     } catch (err) {
+      if (bookingId) await api.delete(`/bookings/${bookingId}`).catch(() => {});
       if (err.response?.status === 409) {
         const { data } = await api.get(`/bookings/event/${id}/seats`);
         setBooked(data.bookedSeats);
@@ -120,12 +166,36 @@ export default function SeatSelection() {
           .forEach((s) => socketRef.current?.emit("unlock_seat", { eventId: id, seat: s }));
         setError("Some seats were just booked by someone else. Please choose again.");
       } else {
-        setError(err.response?.data?.message || "Booking failed. Please try again.");
+        setError(err.response?.data?.message || err.message || "Booking failed. Please try again.");
       }
-    } finally {
       setSubmitting(false);
     }
   };
+
+
+
+  const payDemo = async () => {
+    try {
+      await api.post("/payments/verify", { bookingId: demo.bookingId });
+      navigate(`/bookings/${demo.bookingId}/ticket`);
+    } catch {
+      setError("Demo payment failed. Please try again.");
+      setDemo(null);
+      setSubmitting(false);
+    }
+  };
+
+  const cancelDemo = async () => {
+    await api.delete(`/bookings/${demo.bookingId}`).catch(() => {});
+    setDemo(null);
+    setSubmitting(false);
+  };
+
+
+
+
+
+
 
   if (loading) {
     return <div className="mx-auto h-96 max-w-6xl animate-pulse px-4 py-12" />;
@@ -253,11 +323,45 @@ export default function SeatSelection() {
             disabled={selected.length === 0 || submitting}
             className="mt-6 min-h-12 w-full rounded-lg bg-primary font-medium hover:bg-primary/90 disabled:opacity-50"
           >
-            {submitting ? "Booking..." : "Confirm booking"}
+            {submitting ? "Processing..." : `Pay ₹${total}`}
           </button>
-          <p className="mt-3 text-center text-sm text-muted">Payment will be added in an upcoming step.</p>
+          <p className="mt-3 text-center text-sm text-muted">Test mode: no real money is charged.</p>
         </aside>
       </div>
+
+
+            {demo && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="demo-title"
+            className="w-full max-w-sm rounded-2xl bg-surface p-6"
+          >
+            <p className="text-sm font-medium text-accent">Demo mode: no real payment</p>
+            <h2 id="demo-title" className="mt-2 font-heading text-2xl font-semibold">
+              Pay ₹{demo.amount}
+            </h2>
+            <p className="mt-2 text-muted">
+              This is a simulated payment screen for the portfolio demo. No money is charged.
+            </p>
+            <div className="mt-6 flex gap-3">
+              <button onClick={cancelDemo} className="min-h-12 flex-1 rounded-lg border border-slate-600 hover:bg-bg">
+                Cancel
+              </button>
+              <button onClick={payDemo} className="min-h-12 flex-1 rounded-lg bg-primary font-medium hover:bg-primary/90">
+                Pay (demo)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+
+
+
     </div>
   );
+
+  
 }

@@ -1,6 +1,6 @@
 import Booking from "../models/Booking.js";
 import Event from "../models/Event.js";
-import { onSeatsBooked } from "../sockets/seatLocks.js";
+import { onSeatsBooked, onSeatsReleased } from "../sockets/seatLocks.js";
 
 const SEAT_PATTERN = /^[A-H]([1-9]|1[0-2])$/;
 
@@ -65,6 +65,50 @@ export const getBookedSeats = async (req, res) => {
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(404).json({ message: "Event not found" });
+    }
+    res.status(500).json({ message: error.message });
+  }
+};
+
+
+
+
+
+
+export const getBookingById = async (req, res) => {
+  try {
+    const booking = await Booking.findOne({ _id: req.params.id, user: req.user._id }).populate(
+      "event",
+      "title date venue city"
+    );
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+    res.json(booking);
+  } catch (error) {
+    if (error.name === "CastError") {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const cancelPendingBooking = async (req, res) => {
+  try {
+    const booking = await Booking.findOneAndDelete({
+      _id: req.params.id,
+      user: req.user._id,
+      status: "pending",
+    });
+    if (!booking) {
+      return res.status(404).json({ message: "Pending booking not found" });
+    }
+    const io = req.app.get("io");
+    if (io) onSeatsReleased(io, String(booking.event), booking.seats);
+    res.json({ message: "Booking cancelled" });
+  } catch (error) {
+    if (error.name === "CastError") {
+      return res.status(404).json({ message: "Pending booking not found" });
     }
     res.status(500).json({ message: error.message });
   }

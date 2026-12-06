@@ -124,3 +124,26 @@ export const initSockets = (io) => {
     }
   }, 10000);
 };
+
+
+
+
+
+export const onSeatsReleased = (io, eventId, seats) => {
+  io.to(room(eventId)).emit("seats_released", seats);
+};
+
+export const startPendingCleanup = (io) => {
+  setInterval(async () => {
+    try {
+      const cutoff = new Date(Date.now() - 10 * 60 * 1000);
+      const stale = await Booking.find({ status: "pending", createdAt: { $lt: cutoff } });
+      for (const b of stale) {
+        await Booking.deleteOne({ _id: b._id });
+        onSeatsReleased(io, String(b.event), b.seats);
+      }
+    } catch (error) {
+      console.error("Pending booking cleanup failed:", error.message);
+    }
+  }, 60 * 1000);
+};

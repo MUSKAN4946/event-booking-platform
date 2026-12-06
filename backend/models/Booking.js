@@ -9,8 +9,10 @@ const bookingSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ["pending", "confirmed", "cancelled"],
-      default: "confirmed",
+      default: "pending",
     },
+    orderId: { type: String },
+    paymentId: { type: String },
   },
   { timestamps: true }
 );

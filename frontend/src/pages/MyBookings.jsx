@@ -66,9 +66,25 @@ export default function MyBookings() {
                 </p>
               </div>
               <div className="flex items-center gap-4 sm:flex-col sm:items-end">
-                <span className="rounded-full bg-green-500/15 px-3 py-1 text-sm capitalize text-green-400">{b.status}</span>
+                <span
+                  className={`rounded-full px-3 py-1 text-sm capitalize ${
+                    b.status === "confirmed"
+                      ? "bg-green-500/15 text-green-400"
+                      : "bg-accent/15 text-accent"
+                  }`}
+                >
+                  {b.status}
+                </span>
                 <span className="text-xl font-medium">₹{b.totalPrice}</span>
+                {b.status === "confirmed" && (
+                  <Link to={`/bookings/${b._id}/ticket`} className="text-accent hover:underline">
+                    View ticket
+                  </Link>
+                )}
               </div>
+
+
+             
             </div>
           ))}
         </div>
