@@ -54,14 +54,17 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-12">
-      <section className="flex flex-col gap-6">
-        <h1 className="max-w-2xl font-heading text-4xl font-bold sm:text-5xl">
-          Find your next live experience
-        </h1>
-        <p className="max-w-xl text-muted">
-          Concerts, comedy, tech talks and more. Pick your seats and book in a minute.
-        </p>
-
+            <section className="flex flex-col gap-6">
+        <div className="rounded-3xl bg-surface px-6 py-12 sm:px-12 sm:py-16">
+          <p className="font-medium text-accent">Live events near you</p>
+          <h1 className="mt-3 max-w-2xl font-heading text-4xl font-bold sm:text-5xl">
+            Find your next live experience
+          </h1>
+          <p className="mt-4 max-w-xl text-muted">
+            Concerts, comedy, tech talks and more. Pick your seats and book in a minute.
+          </p>
+        </div>
+        
         <div>
           <label htmlFor="search" className="sr-only">
             Search events

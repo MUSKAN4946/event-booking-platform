@@ -13,6 +13,7 @@ import AdminRoute from "./components/AdminRoute";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminEvents from "./pages/admin/AdminEvents";
 import EventForm from "./pages/admin/EventForm";
+import NotFound from "./pages/NotFound";
 
 export default function App() {
   return (
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="/admin/events" element={<AdminRoute><AdminEvents /></AdminRoute>} />
           <Route path="/admin/events/new" element={<AdminRoute><EventForm /></AdminRoute>} />
           <Route path="/admin/events/:id/edit" element={<AdminRoute><EventForm /></AdminRoute>} />
+          <Route path="*" element={<NotFound />} />
 
 
         </Routes>
