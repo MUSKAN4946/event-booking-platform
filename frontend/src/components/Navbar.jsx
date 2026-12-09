@@ -22,6 +22,13 @@ export default function Navbar() {
             <Link to="/bookings" className="px-2 text-muted hover:text-white">
               Bookings
             </Link>
+
+
+                        <Link to="/account" className="px-2 text-muted hover:text-white">
+              Account
+            </Link>
+
+
             {user.role === "admin" && (
               <Link to="/admin" className="px-2 text-accent hover:underline">
                 Admin

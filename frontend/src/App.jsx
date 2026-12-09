@@ -14,6 +14,7 @@ import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminEvents from "./pages/admin/AdminEvents";
 import EventForm from "./pages/admin/EventForm";
 import NotFound from "./pages/NotFound";
+import Account from "./pages/Account";
 
 export default function App() {
   return (
@@ -53,6 +54,7 @@ export default function App() {
 
 
 
+          <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>} />
           <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
           <Route path="/admin/events" element={<AdminRoute><AdminEvents /></AdminRoute>} />
           <Route path="/admin/events/new" element={<AdminRoute><EventForm /></AdminRoute>} />
