@@ -11,7 +11,7 @@ export default function AdminEvents() {
   useEffect(() => {
     let ignore = false;
     api
-      .get("/events", { params: { limit: 50 } })
+      .get("/events", { params: { limit: 50, includePast: true } })
       .then(({ data }) => {
         if (!ignore) setEvents(data.events);
       })

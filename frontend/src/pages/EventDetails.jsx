@@ -83,12 +83,23 @@ export default function EventDetails() {
             <span className="text-2xl font-medium">₹{event.price}</span>
           </div>
 
+
           <button
             onClick={handleBook}
-            className="min-h-12 rounded-lg bg-primary px-8 font-medium hover:bg-primary/90"
+            disabled={new Date(event.date) <= new Date()}
+            className="min-h-12 rounded-lg bg-primary px-8 font-medium hover:bg-primary/90 disabled:opacity-50"
           >
-            {user ? "Book now" : "Login to book"}
+            {new Date(event.date) <= new Date()
+              ? "Event ended"
+              : user
+                ? "Book now"
+                : "Login to book"}
           </button>
+
+          
+
+
+
         </div>
       </div>
     </div>

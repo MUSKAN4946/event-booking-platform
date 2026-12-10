@@ -24,6 +24,15 @@ export const createBooking = async (req, res) => {
       return res.status(404).json({ message: "Event not found" });
     }
 
+
+    
+    if (new Date(event.date) <= new Date()) {
+      return res.status(400).json({ message: "This event has already started" });
+    }
+
+
+
+
       const booking = await Booking.create({
       user: req.user._id,
       event: event._id,
@@ -109,6 +118,41 @@ export const cancelPendingBooking = async (req, res) => {
   } catch (error) {
     if (error.name === "CastError") {
       return res.status(404).json({ message: "Pending booking not found" });
+    }
+    res.status(500).json({ message: error.message });
+  }
+};
+
+
+
+
+export const cancelBooking = async (req, res) => {
+  try {
+    const booking = await Booking.findOne({ _id: req.params.id, user: req.user._id }).populate(
+      "event",
+      "date"
+    );
+    if (!booking) {
+      return res.status(404).json({ message: "Booking not found" });
+    }
+    if (booking.status !== "confirmed") {
+      return res.status(400).json({ message: "Only confirmed bookings can be cancelled" });
+    }
+    if (!booking.event || new Date(booking.event.date) <= new Date()) {
+      return res.status(400).json({ message: "This event has already started" });
+    }
+
+    booking.status = "cancelled";
+    booking.active = false;
+    await booking.save();
+
+    const io = req.app.get("io");
+    if (io) onSeatsReleased(io, String(booking.event._id), booking.seats);
+
+    res.json(booking);
+  } catch (error) {
+    if (error.name === "CastError") {
+      return res.status(404).json({ message: "Booking not found" });
     }
     res.status(500).json({ message: error.message });
   }

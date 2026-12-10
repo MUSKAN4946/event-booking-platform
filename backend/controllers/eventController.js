@@ -7,6 +7,12 @@ export const getEvents = async (req, res) => {
     const limit = Math.min(Math.max(parseInt(req.query.limit) || 9, 1), 50);
 
     const filter = {};
+
+        if (req.query.includePast !== "true") {
+      filter.date = { $gte: new Date() };
+    }
+
+
     if (search) {
       const safe = search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       filter.title = { $regex: safe, $options: "i" };
