@@ -2,6 +2,8 @@ import http from "http";
 import express from "express";
 import dotenv from "dotenv";
 import cors from "cors";
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import { Server } from "socket.io";
 import connectDB from "./config/db.js";
 import authRoutes from "./routes/authRoutes.js";
@@ -10,8 +12,6 @@ import bookingRoutes from "./routes/bookingRoutes.js";
 import paymentRoutes from "./routes/paymentRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import { initSockets, startPendingCleanup } from "./sockets/seatLocks.js";
-import helmet from "helmet";
-import rateLimit from "express-rate-limit";
 
 dotenv.config();
 connectDB();
@@ -40,6 +40,8 @@ const authLimiter = rateLimit({
 app.use("/api", apiLimiter);
 app.use("/api/auth/login", authLimiter);
 app.use("/api/auth/signup", authLimiter);
+app.use("/api/auth/forgot-password", authLimiter);
+app.use("/api/auth/reset-password", authLimiter);
 
 app.get("/", (req, res) => {
   res.json({ message: "Event Booking API is running" });

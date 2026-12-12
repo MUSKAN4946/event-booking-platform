@@ -1,6 +1,8 @@
 import bcrypt from "bcryptjs";
+import crypto from "crypto";
 import User from "../models/User.js";
 import generateToken from "../utils/generateToken.js";
+import { sendResetEmail } from "../utils/emails.js";
 
 export const signup = async (req, res) => {
   try {
@@ -64,7 +66,6 @@ export const getMe = (req, res) => {
   res.json(req.user);
 };
 
-
 export const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
@@ -86,6 +87,58 @@ export const changePassword = async (req, res) => {
     await user.save();
 
     res.json({ message: "Password updated" });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+    if (!email) {
+      return res.status(400).json({ message: "Email is required" });
+    }
+
+    const user = await User.findOne({ email: String(email).toLowerCase().trim() });
+    if (user) {
+      const token = crypto.randomBytes(32).toString("hex");
+      user.resetPasswordToken = crypto.createHash("sha256").update(token).digest("hex");
+      user.resetPasswordExpires = new Date(Date.now() + 30 * 60 * 1000);
+      await user.save();
+      sendResetEmail({ user, token });
+    }
+
+    res.json({ message: "If an account exists for that email, a reset link has been sent." });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+export const resetPassword = async (req, res) => {
+  try {
+    const { password } = req.body;
+    if (!password || password.length < 8) {
+      return res.status(400).json({ message: "Password must be at least 8 characters" });
+    }
+
+    const hashedToken = crypto.createHash("sha256").update(req.params.token).digest("hex");
+    const user = await User.findOne({
+      resetPasswordToken: hashedToken,
+      resetPasswordExpires: { $gt: new Date() },
+    });
+    if (!user) {
+      return res.status(400).json({ message: "This reset link is invalid or has expired" });
+    }
+
+    await User.updateOne(
+      { _id: user._id },
+      {
+        $set: { password: await bcrypt.hash(password, 10) },
+        $unset: { resetPasswordToken: 1, resetPasswordExpires: 1 },
+      }
+    );
+
+    res.json({ message: "Password reset. You can now log in." });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

@@ -2,19 +2,21 @@ import { Routes, Route } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import ProtectedRoute from "./components/ProtectedRoute";
+import AdminRoute from "./components/AdminRoute";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
 import EventDetails from "./pages/EventDetails";
 import SeatSelection from "./pages/SeatSelection";
 import MyBookings from "./pages/MyBookings";
 import Ticket from "./pages/Ticket";
-import AdminRoute from "./components/AdminRoute";
+import Account from "./pages/Account";
+import NotFound from "./pages/NotFound";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminEvents from "./pages/admin/AdminEvents";
 import EventForm from "./pages/admin/EventForm";
-import NotFound from "./pages/NotFound";
-import Account from "./pages/Account";
 
 export default function App() {
   return (
@@ -25,6 +27,8 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
           <Route path="/signup" element={<Signup />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password/:token" element={<ResetPassword />} />
           <Route path="/events/:id" element={<EventDetails />} />
           <Route
             path="/events/:id/seats"
@@ -42,8 +46,7 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-
-                    <Route
+          <Route
             path="/bookings/:id/ticket"
             element={
               <ProtectedRoute>
@@ -51,17 +54,19 @@ export default function App() {
               </ProtectedRoute>
             }
           />
-
-
-
-          <Route path="/account" element={<ProtectedRoute><Account /></ProtectedRoute>} />
+          <Route
+            path="/account"
+            element={
+              <ProtectedRoute>
+                <Account />
+              </ProtectedRoute>
+            }
+          />
           <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
           <Route path="/admin/events" element={<AdminRoute><AdminEvents /></AdminRoute>} />
           <Route path="/admin/events/new" element={<AdminRoute><EventForm /></AdminRoute>} />
           <Route path="/admin/events/:id/edit" element={<AdminRoute><EventForm /></AdminRoute>} />
           <Route path="*" element={<NotFound />} />
-
-
         </Routes>
       </main>
       <Footer />

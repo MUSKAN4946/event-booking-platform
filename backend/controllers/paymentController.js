@@ -1,6 +1,18 @@
 import crypto from "crypto";
 import Razorpay from "razorpay";
 import Booking from "../models/Booking.js";
+import Event from "../models/Event.js";
+import { sendTicketEmail } from "../utils/emails.js";
+
+const emailTicket = async (user, booking) => {
+  try {
+    console.log("Preparing ticket email");
+    const event = await Event.findById(booking.event);
+    if (event) await sendTicketEmail({ user, booking, event });
+  } catch (error) {
+    console.error("Ticket email failed:", error.message);
+  }
+};
 
 export const createOrder = async (req, res) => {
   try {
@@ -13,8 +25,6 @@ export const createOrder = async (req, res) => {
       return res.status(400).json({ message: "This booking is not awaiting payment" });
     }
 
-
-    
     if (process.env.PAYMENT_MODE === "demo") {
       return res.json({ demo: true, amount: booking.totalPrice * 100 });
     }
@@ -60,14 +70,14 @@ export const verifyPayment = async (req, res) => {
       return res.json(booking);
     }
 
-    
     if (process.env.PAYMENT_MODE === "demo") {
       booking.status = "confirmed";
       booking.paymentId = `demo_${Date.now()}`;
       await booking.save();
+      emailTicket(req.user, booking);
       return res.json(booking);
     }
-    
+
     if (booking.orderId !== razorpay_order_id) {
       return res.status(400).json({ message: "Order mismatch" });
     }
@@ -86,6 +96,7 @@ export const verifyPayment = async (req, res) => {
     booking.status = "confirmed";
     booking.paymentId = razorpay_payment_id;
     await booking.save();
+    emailTicket(req.user, booking);
 
     res.json(booking);
   } catch (error) {
