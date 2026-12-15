@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../../api/axios";
 
 const CATEGORIES = ["Music", "Comedy", "Tech", "Sports", "Other"];
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const inputClass =
   "min-h-12 w-full rounded-lg border border-slate-600 bg-bg px-4 focus:border-primary focus:outline-none";
 
@@ -29,6 +31,7 @@ export default function EventForm() {
   });
   const [loading, setLoading] = useState(editing);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -61,6 +64,34 @@ export default function EventForm() {
   }, [id, editing]);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  const handleFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setError("");
+
+    if (!IMAGE_TYPES.includes(file.type)) {
+      setError("Only JPG, PNG or WebP images are allowed.");
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError("Image must be 5 MB or smaller.");
+      return;
+    }
+
+    const data = new FormData();
+    data.append("image", file);
+    setUploading(true);
+    try {
+      const res = await api.post("/uploads/image", data);
+      setForm((prev) => ({ ...prev, imageUrl: res.data.url }));
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not upload the image.");
+    } finally {
+      setUploading(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -153,14 +184,42 @@ export default function EventForm() {
           <input id="date" name="date" type="datetime-local" required value={form.date} onChange={handleChange} className={inputClass} />
         </div>
 
-        <div className="flex flex-col gap-2">
-          <label htmlFor="imageUrl">Image URL (optional)</label>
-          <input id="imageUrl" name="imageUrl" type="url" value={form.imageUrl} onChange={handleChange} className={inputClass} />
+        <div className="flex flex-col gap-3">
+          <label htmlFor="image">Event photo (optional, JPG, PNG or WebP, up to 5 MB)</label>
+
+          {form.imageUrl && (
+            <img src={form.imageUrl} alt="Event preview" className="h-48 w-full rounded-lg object-cover" />
+          )}
+
+          <input
+            id="image"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleFile}
+            disabled={uploading}
+            className="w-full rounded-lg border border-slate-600 bg-bg p-3 text-muted file:mr-4 file:min-h-10 file:rounded-lg file:border-0 file:bg-primary file:px-4 file:text-white"
+          />
+
+          {uploading && (
+            <p role="status" className="text-muted">
+              Uploading image...
+            </p>
+          )}
+
+          {form.imageUrl && !uploading && (
+            <button
+              type="button"
+              onClick={() => setForm({ ...form, imageUrl: "" })}
+              className="min-h-11 self-start rounded-lg border border-slate-600 px-4 text-muted hover:bg-bg"
+            >
+              Remove photo
+            </button>
+          )}
         </div>
 
         <button
           type="submit"
-          disabled={saving}
+          disabled={saving || uploading}
           className="min-h-12 rounded-lg bg-primary font-medium hover:bg-primary/90 disabled:opacity-60"
         >
           {saving ? "Saving..." : editing ? "Save changes" : "Create event"}
