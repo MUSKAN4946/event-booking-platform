@@ -1,5 +1,7 @@
 # EventHub: Event Ticket Booking Platform
 
+![CI](https://github.com/MUSKAN4946/event-booking-platform/actions/workflows/ci.yml/badge.svg)
+
 A full-stack MERN app where users browse events, pick seats on a live seat map and book tickets with a QR code. Admins manage events and track bookings.
 
 **Live demo:** https://event-booking-platform-rosy.vercel.app
