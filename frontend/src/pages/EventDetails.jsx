@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import api from "../api/axios";
 import { useAuth } from "../context/AuthContext";
 import { formatDate } from "../components/EventCard";
+import Reviews from "../components/Reviews";
 
 export default function EventDetails() {
   const { id } = useParams();
@@ -54,6 +55,8 @@ export default function EventDetails() {
     );
   }
 
+  const ended = new Date(event.date) <= new Date();
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-12">
       <Link to="/" className="text-muted hover:text-white">
@@ -62,7 +65,11 @@ export default function EventDetails() {
 
       <div className="mt-6 grid gap-10 md:grid-cols-2">
         {event.imageUrl ? (
-          <img src={event.imageUrl} alt={event.title} className="h-80 w-full rounded-2xl object-cover md:h-full" />
+          <img
+            src={event.imageUrl}
+            alt={event.title}
+            className="h-80 w-full rounded-2xl object-cover md:h-full"
+          />
         ) : (
           <div className="flex h-80 items-center justify-center rounded-2xl bg-slate-700 font-heading text-3xl font-semibold text-muted md:h-full">
             {event.category}
@@ -83,25 +90,17 @@ export default function EventDetails() {
             <span className="text-2xl font-medium">₹{event.price}</span>
           </div>
 
-
           <button
             onClick={handleBook}
-            disabled={new Date(event.date) <= new Date()}
+            disabled={ended}
             className="min-h-12 rounded-lg bg-primary px-8 font-medium hover:bg-primary/90 disabled:opacity-50"
           >
-            {new Date(event.date) <= new Date()
-              ? "Event ended"
-              : user
-                ? "Book now"
-                : "Login to book"}
+            {ended ? "Event ended" : user ? "Book now" : "Login to book"}
           </button>
-
-          
-
-
-
         </div>
       </div>
+
+      <Reviews eventId={id} />
     </div>
   );
 }
